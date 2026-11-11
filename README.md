@@ -15,7 +15,7 @@ O **GeoComex** é um plugin de código aberto para o **QGIS 3 e QGIS 4 (PyQt6 / 
 - **Tradução Automática de Códigos Territoriais**: Converte os códigos de domicílio fiscal municipal do MDIC para o **geocódigo IBGE oficial de 7 dígitos** em 100% dos municípios válidos.
 - **Dicionários Nativos Integrados**:
   - **Países Parceiros (`PAIS.csv`)**: Tradução de códigos para nomes oficiais (China, Estados Unidos, Argentina, Países Baixos, etc.).
-  - **Sistema Harmonizado (`NCM_SH.csv`)**: Busca inteligente por código ou texto para todos os capítulos (**SH2**) e posições (**SH4**) de produtos (soja, carnes, autopeças, minérios, maquinário, madeira, calçados, etc.).
+  - **Sistema Harmonizado (`NCM_SH.csv` e `NCM.csv`)**: Seleção múltipla (cesta de produtos SH4), busca por código ou nome para capítulos (**SH2**) e posições (**SH4**), além de filtro oficial por **Fator Agregado** (`Básicos`, `Semimanufaturados`, `Manufaturados`, `Operações Especiais`).
 - **Variáveis Mapeadas**:
   - **Exportações** e **Importações** em valor (US$ FOB) e peso (kg líquido).
   - **Balança Comercial**: Saldo comercial (`EXP - IMP`) e Corrente de comércio (`EXP + IMP`).
@@ -24,9 +24,15 @@ O **GeoComex** é um plugin de código aberto para o **QGIS 3 e QGIS 4 (PyQt6 / 
 - **Cartografia Temática de Alto Padrão**:
   - **Círculos Proporcionais no Centroide (Graduados)**: Pilha de duas camadas coordenadas (base poligonal neutra + pontos no topo), centroide único mesmo em municípios insulares/multipart (ex.: Florianópolis) e ordenação decrescente por volume (`OrderBy` DESC).
   - **Mapa Bipolar de Balança Comercial**: Representação visual do saldo municipal com divergência entre Déficit (vermelho) e Superávit (verde).
-  - **Mapa Coroplético Graduado**: Quantis e faixas equilibradas por volume negociado.
+  - **Mapa Coroplético Graduado**: Quantis e faixas equilibradas com **8 paletas de cores** configuráveis.
   - **Mapa Categórico de Produtos e Países**: Paletas áureas com agrupamento automático de produtos raros em "Outros".
-- **Exportação de Dados**: Geração opcional de planilha CSV com todos os dados consolidados da consulta.
+- **Relatórios, Tabelas e Gráficos Integrados (Aba 3)**:
+  - Séries temporais de balança comercial, corrente de comércio e volume físico.
+  - Rankings municipais, principais produtos (`SH4`/`SH2`), composição por Fator Agregado e balança bilateral com parceiros comerciais.
+  - Exportação em **PNG de alta resolução (240 DPI)** com pré-visualização no diálogo, planilhas **CSV** e relatório autônomo em **HTML** (requer `matplotlib` e `numpy`, já incluídos nas distribuições padrão do QGIS).
+- **Exportação de Dados e Layouts**:
+  - Geração opcional de planilha CSV diretamente da aba de mapa.
+  - Modelos de compositor A4 (`templates/GeoComex_A4_Horizontal.qpt` e `GeoComex_A4_Vertical.qpt`) e script auxiliar para o Console Python ([scripts/gerar_layout_qgis.py](scripts/gerar_layout_qgis.py)).
 
 ---
 

@@ -18,6 +18,8 @@ def _reload_submodules() -> None:
         "geocomex_qgis.core.comex_client",
         "geocomex_qgis.core.layer_builder",
         "geocomex_qgis.core.background_job",
+        "geocomex_qgis.core.analytics_engine",
+        "geocomex_qgis.core.report_renderer",
         "geocomex_qgis.gui.main_dialog",
         "geocomex_qgis.plugin",
     ]

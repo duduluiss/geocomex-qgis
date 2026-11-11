@@ -3,26 +3,26 @@ name=GeoComex - Espacializador de Comércio Exterior (Comex Stat)
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 supportsQt6=True
-description=Map Brazilian foreign trade by municipality: exports, imports, trade balance, main exported products and partner countries from the official MDIC Comex Stat raw database.
+description=Map Brazilian foreign trade by municipality (MDIC Comex Stat): thematic maps, regional rankings, product charts and analytical tables.
 about=Downloads, caches and aggregates the official raw municipal foreign trade files published by Brazil's Ministry of Development, Industry, Trade and Services (MDIC/SECEX - Comex Stat, 1997 to current year) and joins them to the official IBGE municipal mesh.
  .
  USAGE:
- 1. Open the plugin from the toolbar icon or 'Vector -> GeoComex'.
+ 1. Open the plugin from the toolbar icon or 'Vector -> GeoComex - Comex Stat'.
  2. Choose the State (or all of Brazil), one or more years (values are summed) and the month range.
- 3. Optionally filter by product (HS2 chapter or HS4 heading, searchable by name) and partner country.
- 4. Choose the mapped variable (exports, imports, trade flow, trade balance, weight, main exported product, main destination or origin country) and the technique (proportional circles or choropleth).
- 5. Click 'Consultar e gerar camada no QGIS'. Optionally export the aggregated table as CSV.
+ 3. Optionally filter by Harmonized System basket (SH2 sector or multiple SH4 products), aggregate factor (basic, semi-manufactured, manufactured) and partner country.
+ 4. Choose the mapped variable (exports, imports, trade flow, trade balance, weight, main exported product, main destination or origin country), representation technique (proportional circles or choropleth) and color palette (8 palettes), then generate the layer (with optional CSV export).
+ 5. Use tab '3. Relatorios, Tabelas e Graficos' to export analytical reports, stylized tables (PNG/CSV), high-resolution charts (PNG) and standalone HTML reports.
  .
  Note: municipal data refer to the tax domicile of the exporting/importing company, as defined by MDIC.
  .
- [PORTUGUÊS]:
- Plugin desenvolvido por Luís Eduardo Araújo de Souza. Baixa e agrega a base bruta oficial do Comex Stat (MDIC/SECEX) por município: exportações e importações (US$ FOB e kg), saldo da balança comercial, corrente de comércio, produto principal da pauta exportadora e principais países de destino e origem, com cache local, filtros por produto (SH2/SH4) e país, e cartografia temática (círculos proporcionais, coroplético, mapa bipolar de saldo e mapas categorizados).
+ [PORTUGUES]:
+ Plugin desenvolvido por Luis Eduardo Araujo de Souza. Baixa e agrega a base bruta oficial do Comex Stat (MDIC/SECEX) por municipio: exportacoes e importacoes (US$ FOB e kg), saldo da balanca comercial, corrente de comercio, produto principal da pauta exportadora e principais paises de destino e origem, com cache local, filtros por SH2/cesta SH4, Fator Agregado e pais parceiro, cartografia tematica (circulos proporcionais, coropletico em 8 paletas, mapa bipolar de saldo e categorizados) e gerador integrado de relatorios, graficos e tabelas (PNG, CSV e HTML).
 version=0.1.0
 author=Luís Eduardo Araújo de Souza
 email=luisaraujodesouza.geo@gmail.com
 category=Vector
 icon=icon.png
-tags=comex,comexstat,mdic,secex,exportacao,importacao,balanca comercial,foreign trade,exports,imports,trade,ibge,brazil,economy
+tags=comex,comexstat,mdic,secex,exportacao,importacao,balanca comercial,foreign trade,exports,imports,trade,ibge,brazil,economy,charts,reports
 homepage=https://github.com/duduluiss/geocomex-qgis
 repository=https://github.com/duduluiss/geocomex-qgis
 tracker=https://github.com/duduluiss/geocomex-qgis/issues
@@ -31,7 +31,8 @@ deprecated=False
 changelog=
  0.1.0:
   - Versao inicial: download com cache da base bruta municipal do Comex Stat (1997 ao ano corrente)
-  - Agregacao por municipio com filtros de UF, anos, meses, produto (SH2/SH4) e pais parceiro
+  - Agregacao por municipio com filtros de UF, multiplos anos, meses, cesta SH2/SH4, Fator Agregado e pais parceiro
   - Correcao automatica dos codigos municipais do MDIC para o geocodigo IBGE de 7 digitos
-  - Mapas de exportacao, importacao, corrente de comercio, saldo (bipolar), produto principal e paises principais
+  - Mapas de exportacao, importacao, corrente de comercio, saldo (bipolar), produto principal e paises principais em 8 paletas
   - Circulos proporcionais com centroide unico por municipio e ordenacao por volume
+  - Aba de Relatorios, Tabelas e Graficos com exportacao PNG (240 DPI), CSV e relatorio HTML autonomo

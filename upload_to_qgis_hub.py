@@ -15,13 +15,14 @@ Uso:
 """
 
 import argparse
+import base64
 import configparser
+import http.client
 import os
 import re
 import sys
-import xmlrpc.client
 import zipfile
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 REQUIRED_METADATA_KEYS = [
@@ -140,7 +141,23 @@ def validate_qgis_zip(zip_path: str) -> Tuple[bool, List[str]]:
     return True, messages
 
 
-def upload_plugin(zip_path: str, username: str = "", password: str = "", token: str = "") -> None:
+def _parse_xmlrpc_upload_response(body: str) -> Tuple[str, str]:
+    """Extrai (plugin_id, version_id) ou levanta erro a partir da resposta XML-RPC sem parser XML inseguro."""
+    fault_match = re.search(r"<name>faultString</name>\s*<value>\s*(?:<string>)?([^<]+)", body)
+    if fault_match:
+        raise RuntimeError(f"Erro retornado pelo QGIS Plugins Hub: {fault_match.group(1).strip()}")
+    ints = re.findall(r"<(?:int|i4|string)>([^<]+)</(?:int|i4|string)>", body)
+    if len(ints) >= 2:
+        return ints[0].strip(), ints[1].strip()
+    return "?", "?"
+
+
+def upload_plugin(
+    zip_path: str,
+    username: Optional[str] = None,
+    password: Optional[str] = None,
+    token: Optional[str] = None,
+) -> None:
     """Envia o pacote .zip para https://plugins.qgis.org/plugins/RPC2/."""
     ok, msgs = validate_qgis_zip(zip_path)
     for m in msgs:
@@ -148,21 +165,52 @@ def upload_plugin(zip_path: str, username: str = "", password: str = "", token: 
     if not ok:
         sys.exit(1)
 
-    with open(zip_path, "rb") as f:
-        zip_bytes = f.read()
-
     if token:
-        endpoint = f"https://__token__:{token}@plugins.qgis.org/plugins/RPC2/"
+        raw_creds = f"__token__:{token}".encode("utf-8")
     elif username and password:
-        endpoint = f"https://{username}:{password}@plugins.qgis.org/plugins/RPC2/"
+        raw_creds = f"{username}:{password}".encode("utf-8")
     else:
         raise ValueError("Informe --token (ou QGIS_PLUGIN_TOKEN) ou --username e --password.")
 
+    with open(zip_path, "rb") as f:
+        zip_b64 = base64.b64encode(f.read()).decode("ascii")
+
+    xml_payload = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        "<methodCall>"
+        "<methodName>plugin.upload</methodName>"
+        "<params><param><value><base64>"
+        f"{zip_b64}"
+        "</base64></value></param></params>"
+        "</methodCall>"
+    ).encode("utf-8")
+
+    auth_header = "Basic " + base64.b64encode(raw_creds).decode("ascii")
     print("Enviando pacote para https://plugins.qgis.org/plugins/RPC2/ ...")
-    server = xmlrpc.client.ServerProxy(endpoint)
-    plugin_id, version_id = server.plugin.upload(xmlrpc.client.Binary(zip_bytes))
+    conn = http.client.HTTPSConnection("plugins.qgis.org", timeout=90)
+    try:
+        conn.request(
+            "POST",
+            "/plugins/RPC2/",
+            body=xml_payload,
+            headers={
+                "Content-Type": "text/xml",
+                "User-Agent": "GeoComex-QGIS-Uploader/0.1",
+                "Authorization": auth_header,
+                "Connection": "close",
+            },
+        )
+        resp = conn.getresponse()
+        resp_body = resp.read().decode("utf-8", errors="replace")
+    finally:
+        conn.close()
+
+    if resp.status >= 400:
+        raise RuntimeError(f"Falha HTTP {resp.status} ao publicar em plugins.qgis.org: {resp_body[:300]}")
+
+    plugin_id, version_id = _parse_xmlrpc_upload_response(resp_body)
     print(f"[SUCESSO] Plugin publicado! ID do Plugin: {plugin_id} | ID da Versão: {version_id}")
-    print(f"URL no Hub do QGIS: https://plugins.qgis.org/plugins/geocomex_qgis/")
+    print("URL no Hub do QGIS: https://plugins.qgis.org/plugins/geocomex_qgis/")
 
 
 def main() -> None:
@@ -170,9 +218,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Valida e envia o plugin GeoComex ao repositório oficial do QGIS.")
     parser.add_argument("--zip", default=default_zip, help="Caminho para o arquivo geocomex_qgis.zip")
     parser.add_argument("--validate-only", action="store_true", help="Apenas valida o pacote sem enviar")
-    parser.add_argument("--token", default=os.environ.get("QGIS_PLUGIN_TOKEN", ""), help="Token de API do plugins.qgis.org")
-    parser.add_argument("--username", default=os.environ.get("QGIS_PLUGIN_USERNAME", ""), help="Usuário OSGeo ID")
-    parser.add_argument("--password", default=os.environ.get("QGIS_PLUGIN_PASSWORD", ""), help="Senha OSGeo ID")
+    parser.add_argument("--token", default=os.environ.get("QGIS_PLUGIN_TOKEN") or None, help="Token de API do plugins.qgis.org")
+    parser.add_argument("--username", default=os.environ.get("QGIS_PLUGIN_USERNAME") or None, help="Usuário OSGeo ID")
+    parser.add_argument("--password", default=os.environ.get("QGIS_PLUGIN_PASSWORD") or None, help="Senha OSGeo ID")
     args = parser.parse_args()
 
     if args.validate_only or (not args.token and not args.username):

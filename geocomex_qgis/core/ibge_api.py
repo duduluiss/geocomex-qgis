@@ -85,7 +85,7 @@ class IbgeMalhasClient:
                 "GET",
                 path_query,
                 headers={
-                    "User-Agent": "QGIS-GeoTrabalho-Plugin/1.1",
+                    "User-Agent": "QGIS-GeoComex-Plugin/0.1",
                     "Accept": "application/vnd.geo+json, application/json",
                     "Accept-Encoding": "gzip, deflate",
                     "Connection": "close",
@@ -114,7 +114,7 @@ class IbgeMalhasClient:
             from qgis.PyQt.QtNetwork import QNetworkRequest
 
             qreq = QNetworkRequest(QUrl(url))
-            qreq.setRawHeader(b"User-Agent", b"QGIS-GeoTrabalho-Plugin/1.1")
+            qreq.setRawHeader(b"User-Agent", b"QGIS-GeoComex-Plugin/0.1")
             qreq.setRawHeader(b"Accept", b"application/vnd.geo+json, application/json")
             qreq.setRawHeader(b"Accept-Encoding", b"gzip, deflate")
             blocker = QgsBlockingNetworkRequest()

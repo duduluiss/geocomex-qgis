@@ -16,6 +16,7 @@ Características:
   - Correção automática do prefixo de UF de alguns códigos municipais do MDIC (ex.: SP "34xxxxx").
 """
 
+import csv
 import logging
 import os
 import tempfile
@@ -63,6 +64,7 @@ class ComexQuery:
     flows: Tuple[str, ...] = ("EXP", "IMP")
     ufs: Optional[Set[str]] = None              # None = Brasil inteiro
     sh_prefixes: Optional[List[str]] = None     # Ex.: ["1201"] (soja), ["02"] (carnes), None = todos
+    fat_agreg: Optional[str] = None             # "01": Básicos, "02": Semimanuf., "03": Manuf., "04": Especiais
     countries: Optional[Set[str]] = None        # Códigos CO_PAIS (3 dígitos). None = todos
     month_start: int = 1
     month_end: int = 12
@@ -75,6 +77,14 @@ class ComexResult:
     field_specs: List[Tuple[str, str]] = field(default_factory=list)
     detected_ufs: List[str] = field(default_factory=list)
     yearly_totals: Dict[int, Dict[str, float]] = field(default_factory=dict)
+    yearly_kg: Dict[int, Dict[str, float]] = field(default_factory=dict)
+    total_prod_exp: Dict[str, float] = field(default_factory=dict)
+    total_prod_imp: Dict[str, float] = field(default_factory=dict)
+    total_dest_exp: Dict[str, float] = field(default_factory=dict)
+    total_orig_imp: Dict[str, float] = field(default_factory=dict)
+    total_fat_exp: Dict[str, float] = field(default_factory=dict)
+    total_fat_imp: Dict[str, float] = field(default_factory=dict)
+    yearly_by_mun: Dict[int, Dict[str, Dict[str, float]]] = field(default_factory=dict)
     unmatched_fob: Dict[str, float] = field(default_factory=dict)
     rows_read: int = 0
     filter_label: str = ""
@@ -90,6 +100,7 @@ class ComexStatClient:
         self._code_fix_cache: Dict[str, str] = {}
         self._countries: Optional[Dict[str, str]] = None
         self._products: Optional[Dict[str, Dict[str, str]]] = None
+        self._sh4_to_fat: Optional[Dict[str, str]] = None
 
     # ------------------------------------------------------------------ download
     def _download(self, rel_path: str, report: ProgressFn, label: str, max_age_s: Optional[float] = None) -> str:
@@ -141,13 +152,13 @@ class ComexStatClient:
         if self._countries is None:
             path = self._download("tabelas/PAIS.csv", report, "tabela de países")
             out: Dict[str, str] = {}
-            with open(path, "r", encoding=FILE_ENCODING) as f:
-                header = _split_row(next(f))
+            with open(path, "r", encoding=FILE_ENCODING, newline="") as f:
+                reader = csv.reader(f, delimiter=";")
+                header = [c.strip() for c in next(reader)]
                 i_co, i_no = header.index("CO_PAIS"), header.index("NO_PAIS")
-                for line in f:
-                    p = _split_row(line)
+                for p in reader:
                     if len(p) > max(i_co, i_no):
-                        out[p[i_co]] = p[i_no]
+                        out[p[i_co].strip()] = p[i_no].strip()
             self._countries = out
         return self._countries
 
@@ -158,18 +169,18 @@ class ComexStatClient:
             sh4: Dict[str, str] = {}
             sh2: Dict[str, str] = {}
             sec: Dict[str, str] = {}
-            with open(path, "r", encoding=FILE_ENCODING) as f:
-                h = _split_row(next(f))
+            with open(path, "r", encoding=FILE_ENCODING, newline="") as f:
+                reader = csv.reader(f, delimiter=";")
+                h = [c.strip() for c in next(reader)]
                 i4, n4 = h.index("CO_SH4"), h.index("NO_SH4_POR")
                 i2, n2 = h.index("CO_SH2"), h.index("NO_SH2_POR")
                 ns = h.index("NO_SEC_POR")
-                for line in f:
-                    p = _split_row(line)
-                    if len(p) <= ns:
+                for p in reader:
+                    if len(p) <= max(i4, n4, i2, n2, ns):
                         continue
-                    sh4.setdefault(p[i4], p[n4])
-                    sh2.setdefault(p[i2], p[n2])
-                    sec.setdefault(p[i2], p[ns])
+                    sh4.setdefault(p[i4].strip(), p[n4].strip())
+                    sh2.setdefault(p[i2].strip(), p[n2].strip())
+                    sec.setdefault(p[i2].strip(), p[ns].strip())
             self._products = {"sh4": sh4, "sh2": sh2, "sec": sec}
         return self._products
 
@@ -178,6 +189,26 @@ class ComexStatClient:
         if len(code) == 4:
             return prods["sh4"].get(code, code)
         return prods["sh2"].get(code, code)
+
+    def fat_agreg_map(self, report: ProgressFn = _noop) -> Dict[str, str]:
+        """Mapeia SH4 -> CO_FAT_AGREG ('01': Básicos, '02': Semimanuf., '03': Manuf., '04': Especial)."""
+        if self._sh4_to_fat is None:
+            path = self._download("tabelas/NCM.csv", report, "tabela NCM (Fator Agregado)")
+            from collections import Counter, defaultdict
+            counts: Dict[str, Counter] = defaultdict(Counter)
+            with open(path, "r", encoding=FILE_ENCODING, newline="") as f:
+                reader = csv.reader(f, delimiter=";")
+                h = [c.strip().strip('"') for c in next(reader)]
+                i_ncm = h.index("CO_NCM")
+                i_fat = h.index("CO_FAT_AGREG")
+                for p in reader:
+                    if len(p) > max(i_ncm, i_fat):
+                        ncm = p[i_ncm].strip().strip('"')
+                        fat = p[i_fat].strip().strip('"')
+                        if fat:
+                            counts[ncm[:4]][fat] += 1
+            self._sh4_to_fat = {sh4: c.most_common(1)[0][0] for sh4, c in counts.items()}
+        return self._sh4_to_fat
 
     # ------------------------------------------------------------------ códigos municipais
     def _build_uf_prefix_table(self) -> Dict[str, str]:
@@ -220,6 +251,11 @@ class ComexStatClient:
         ufs = set(query.ufs) if query.ufs else None
         m0, m1 = int(query.month_start), int(query.month_end)
 
+        fat_map = self.fat_agreg_map(report)
+        fat_sh4_set: Optional[Set[str]] = None
+        if query.fat_agreg:
+            fat_sh4_set = {sh4 for sh4, fat in fat_map.items() if fat == query.fat_agreg}
+
         # agg[ibge] = {"EXP_FOB":..., "EXP_KG":..., "IMP_FOB":..., "IMP_KG":...}
         agg: Dict[str, Dict[str, float]] = {}
         prod_exp: Dict[str, Dict[str, float]] = {}
@@ -230,6 +266,7 @@ class ComexStatClient:
         step = 0
         for year in years:
             res.yearly_totals.setdefault(year, {"EXP": 0.0, "IMP": 0.0})
+            res.yearly_kg.setdefault(year, {"EXP": 0.0, "IMP": 0.0})
             for flow in flows:
                 base_pct = int(step * 100 / steps)
                 span = max(1, int(100 / steps))
@@ -260,6 +297,8 @@ class ComexStatClient:
                         sh4 = p[i_sh4]
                         if sh_prefixes is not None and not sh4.startswith(sh_prefixes):
                             continue
+                        if fat_sh4_set is not None and sh4 not in fat_sh4_set:
+                            continue
                         pais = p[i_pais]
                         if countries is not None and pais not in countries:
                             continue
@@ -270,6 +309,18 @@ class ComexStatClient:
                             continue
                         res.rows_read += 1
                         res.yearly_totals[year][flow] += fob
+                        res.yearly_kg[year][flow] += kg
+
+                        fat = fat_map.get(sh4, "04")
+                        if flow == "EXP":
+                            res.total_fat_exp[fat] = res.total_fat_exp.get(fat, 0.0) + fob
+                            res.total_prod_exp[sh4] = res.total_prod_exp.get(sh4, 0.0) + fob
+                            res.total_dest_exp[pais] = res.total_dest_exp.get(pais, 0.0) + fob
+                        else:
+                            res.total_fat_imp[fat] = res.total_fat_imp.get(fat, 0.0) + fob
+                            res.total_prod_imp[sh4] = res.total_prod_imp.get(sh4, 0.0) + fob
+                            res.total_orig_imp[pais] = res.total_orig_imp.get(pais, 0.0) + fob
+
                         ibge = self.fix_municipality_code(p[i_mun], uf)
                         if not ibge:
                             res.unmatched_fob[uf] = res.unmatched_fob.get(uf, 0.0) + fob
@@ -279,6 +330,13 @@ class ComexStatClient:
                             a = agg[ibge] = {"EXP_FOB": 0.0, "EXP_KG": 0.0, "IMP_FOB": 0.0, "IMP_KG": 0.0}
                         a[f"{flow}_FOB"] += fob
                         a[f"{flow}_KG"] += kg
+
+                        ym = res.yearly_by_mun.setdefault(year, {}).setdefault(
+                            ibge, {"EXP_FOB": 0.0, "EXP_KG": 0.0, "IMP_FOB": 0.0, "IMP_KG": 0.0}
+                        )
+                        ym[f"{flow}_FOB"] += fob
+                        ym[f"{flow}_KG"] += kg
+
                         if flow == "EXP":
                             d = prod_exp.setdefault(ibge, {})
                             d[sh4] = d.get(sh4, 0.0) + fob
@@ -334,7 +392,18 @@ class ComexStatClient:
 
         res.detected_ufs = sorted(u for u in detected if u) or sorted(ufs or [])
         if sh_prefixes:
-            res.filter_label = ", ".join(f"{c} - {self.product_name(c)}" for c in sh_prefixes)
+            if len(sh_prefixes) <= 3:
+                res.filter_label = ", ".join(f"{c} - {self.product_name(c)}" for c in sh_prefixes)
+            else:
+                res.filter_label = f"Cesta com {len(sh_prefixes)} produtos SH"
+        elif query.fat_agreg:
+            fat_names = {
+                "01": "Produtos Básicos",
+                "02": "Produtos Semimanufaturados",
+                "03": "Produtos Manufaturados",
+                "04": "Operações Especiais",
+            }
+            res.filter_label = fat_names.get(query.fat_agreg, f"Fator {query.fat_agreg}")
         report(100, f"Agregação concluída: {len(res.records)} municípios com comércio exterior.")
         return res
 

@@ -42,7 +42,11 @@ PALETTES = {
     "blue": ["#eff6ff", "#bfdbfe", "#60a5fa", "#2563eb", "#1e3a8a"],
     "green": ["#edf8e9", "#bae4b3", "#74c476", "#31a354", "#006d2c"],
     "amber": ["#fffbeb", "#fde68a", "#f59e0b", "#d97706", "#92400e"],
+    "ruby": ["#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"],
     "purple": ["#f5f3ff", "#ddd6fe", "#a78bfa", "#7c3aed", "#4c1d95"],
+    "teal": ["#e0f2fe", "#7dd3fc", "#0284c7", "#0369a1", "#082f49"],
+    "coral": ["#ffffb2", "#fecc5c", "#fd8d3c", "#f03b20", "#bd0026"],
+    "gray": ["#f8fafc", "#cbd5e1", "#94a3b8", "#475569", "#0f172a"],
 }
 
 CIRCLE_PALETTES = {
@@ -50,6 +54,10 @@ CIRCLE_PALETTES = {
     "green": ["22,163,74,160", "21,128,61,180", "22,101,52,200", "20,83,45,220", "6,78,59,235"],
     "amber": ["245,158,11,165", "217,119,6,185", "180,83,9,205", "146,64,14,225", "120,53,15,240"],
     "ruby": ["239,68,68,160", "220,38,38,180", "185,28,28,200", "153,27,27,220", "127,29,29,235"],
+    "purple": ["147,51,234,160", "126,34,206,180", "107,33,168,200", "88,28,135,220", "59,7,100,235"],
+    "teal": ["14,165,233,160", "2,132,199,180", "3,105,161,200", "7,89,133,220", "8,47,73,235"],
+    "coral": ["245,158,11,160", "234,88,12,180", "225,29,72,200", "190,18,60,220", "136,19,55,235"],
+    "gray": ["100,116,139,160", "71,85,105,180", "51,65,85,200", "30,41,59,220", "15,23,42,235"],
 }
 
 
@@ -72,6 +80,28 @@ def _fmt_usd(v: float) -> str:
     else:
         s = f"US$ {v:,.0f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _fmt_weight(v: float) -> str:
+    """Formata peso líquido (em kg ou toneladas)."""
+    a = abs(v)
+    if a >= 1e9:
+        s = f"{v / 1e9:,.2f} mi t"
+    elif a >= 1e6:
+        s = f"{v / 1e6:,.1f} mil t"
+    elif a >= 1e3:
+        s = f"{v / 1e3:,.1f} t"
+    else:
+        s = f"{v:,.0f} kg"
+    s = s.replace(".0 ", " ")
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _fmt_value(v: float, field_name: str = "") -> str:
+    """Formata valor com a unidade apropriada (US$ ou peso em kg/t)."""
+    if "KG" in field_name.upper():
+        return _fmt_weight(v)
+    return _fmt_usd(v)
 
 
 def _quantile_breaks(vals: List[float], k: int) -> List[float]:
@@ -187,7 +217,7 @@ class GeoComexLayerBuilder:
             for i in range(k):
                 sym = QgsFillSymbol.createSimple({"color": colors[i], "outline_color": "#475569", "outline_width": "0.15"})
                 lo = br[i] if i else 1e-9
-                ranges.append(QgsRendererRange(lo, br[i + 1], sym, f"{_fmt_usd(br[i])} a {_fmt_usd(br[i + 1])}"))
+                ranges.append(QgsRendererRange(lo, br[i + 1], sym, f"{_fmt_value(br[i], field_name)} a {_fmt_value(br[i + 1], field_name)}"))
         layer.setRenderer(QgsGraduatedSymbolRenderer(field_name, ranges))
         layer.triggerRepaint()
 
@@ -296,7 +326,7 @@ class GeoComexLayerBuilder:
                 "name": "circle", "color": colors[i], "outline_color": "#ffffff",
                 "outline_width": "0.35", "size": str(sizes[i]),
             })
-            ranges.append(QgsRendererRange(br[i], br[i + 1], sym, f"{_fmt_usd(br[i])} a {_fmt_usd(br[i + 1])}"))
+            ranges.append(QgsRendererRange(br[i], br[i + 1], sym, f"{_fmt_value(br[i], field_name)} a {_fmt_value(br[i + 1], field_name)}"))
         renderer = QgsGraduatedSymbolRenderer(field_name, ranges)
         renderer.setOrderBy(QgsFeatureRequest.OrderBy([QgsFeatureRequest.OrderByClause(field_name, False)]))
         renderer.setOrderByEnabled(True)
