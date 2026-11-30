@@ -154,7 +154,7 @@ class IbgeMalhasClient:
     ) -> str:
         """
         Baixa a malha nacional dividida pelas 5 Grandes Regiões do IBGE (Norte, Nordeste,
-        Sudeste, Sul e Centro-Oeste) e unifica em um único FeatureCollection com os 5.570 municípios.
+        Sudeste, Sul e Centro-Oeste) e unifica em um único FeatureCollection com os 5.571 municípios.
         Evita o endpoint nacional /paises/BR, que costuma dar 'The read operation timed out' no servidor do IBGE.
         """
         all_features: List[Dict] = []
@@ -198,7 +198,7 @@ class IbgeMalhasClient:
 
         qual_clean = (qualidade or "auto").strip().lower()
         if qual_clean == "auto" or qual_clean not in ("minima", "intermediaria", "maxima"):
-            # Para o Brasil inteiro (5.570 municípios), 'minima' tem ~830 KB gzipped (< 1s de download)
+            # Para o Brasil inteiro (5.571 municípios), 'minima' tem ~830 KB gzipped (< 1s de download)
             qual_clean = "minima" if is_br else "intermediaria"
 
         cache_file = os.path.join(self.cache_dir, f"malha_mun_{uf_clean}_{qual_clean}.geojson")

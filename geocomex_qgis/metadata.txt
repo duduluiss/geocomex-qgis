@@ -17,7 +17,7 @@ about=Downloads, caches and aggregates the official raw municipal foreign trade 
  .
  [PORTUGUES]:
  Plugin desenvolvido por Luis Eduardo Araujo de Souza. Baixa e agrega a base bruta oficial do Comex Stat (MDIC/SECEX) por municipio: exportacoes e importacoes (US$ FOB e kg), saldo da balanca comercial, corrente de comercio, produto principal da pauta exportadora e principais paises de destino e origem, com cache local, filtros por SH2/cesta SH4, Fator Agregado e pais parceiro, cartografia tematica (circulos proporcionais, coropletico em 8 paletas, mapa bipolar de saldo e categorizados) e gerador integrado de relatorios, graficos e tabelas (PNG, CSV e HTML).
-version=0.1.0
+version=0.1.1
 author=Luís Eduardo Araújo de Souza
 email=luisaraujodesouza.geo@gmail.com
 category=Vector
@@ -26,9 +26,11 @@ tags=comex,comexstat,mdic,secex,exportacao,importacao,balanca comercial,foreign 
 homepage=https://github.com/duduluiss/geocomex-qgis
 repository=https://github.com/duduluiss/geocomex-qgis
 tracker=https://github.com/duduluiss/geocomex-qgis/issues
-experimental=True
+experimental=False
 deprecated=False
 changelog=
+ 0.1.1:
+  - Promoted to stable release on QGIS Plugin Hub (experimental=False)
  0.1.0:
   - Versao inicial: download com cache da base bruta municipal do Comex Stat (1997 ao ano corrente)
   - Agregacao por municipio com filtros de UF, multiplos anos, meses, cesta SH2/SH4, Fator Agregado e pais parceiro
